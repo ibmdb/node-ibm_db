@@ -80,6 +80,35 @@ or
 npm install git+https://git@github.com/ibmdb/node-ibm_db.git
 ```
 
+On Linux x64, the Db2 CLI driver may require `libxml2.so.2`. Ubuntu 26.04
+provides `libxml2.so.16`, which is not ABI-compatible; do not symlink it to
+`libxml2.so.2`. If the older library is unavailable, obtain a maintained,
+ABI-compatible `libxml2.so.2` and its dependencies from a trusted source.
+For example, Ubuntu 24.04's libxml2 package also requires libicu74. Extract
+the appropriate packages for your architecture to a private directory and
+keep them updated with security fixes. Without administrator access, Debian
+packages can be extracted with `dpkg-deb -x package.deb "$HOME/db2-compat"`.
+
+Add the directory containing the extracted libraries to `LD_LIBRARY_PATH`
+**before starting** both npm and the application, for example:
+
+```sh
+export LD_LIBRARY_PATH="$HOME/db2-compat/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+npm install ibm_db
+export LD_LIBRARY_PATH="$PWD/node_modules/ibm_db/installer/clidriver/lib:$LD_LIBRARY_PATH"
+node -e "require('ibm_db'); console.log('ibm_db loaded')"
+```
+
+The second export makes the bundled CLI driver available to the precompiled
+Linux binding as well. If `IBM_DB_HOME` selects an existing driver, use its
+`lib` or `lib64` directory instead of the bundled path.
+
+Use the directory for your architecture, and include directories containing
+any additional dependencies. `ldd` on the extracted `libxml2.so.2` and on the
+Db2 CLI driver's `lib/libdb2.so.1` can identify missing libraries. This setup
+does not install or update those libraries for you. The Linux x64 installer
+requires `ldd` to check the driver's dependencies.
+
 4. Install other packages mentioned in package.json as devDependencies
 ```
 npm install async bluebird moment

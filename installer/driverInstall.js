@@ -9,6 +9,7 @@ var os = require('os');
 var path = require('path');
 var exec = require('child_process').exec;
 var execSync = require('child_process').execSync;
+var execFileSync = require('child_process').execFileSync;
 var axios = require('axios');
 
 //IBM provided URL for downloading clidriver.
@@ -417,6 +418,10 @@ var install_node_ibm_db = function(file_url) {
 
     function buildBinary(isDownloaded)
     {
+        if (platform == 'linux' && arch == 'x64') {
+            checkLibxml2Dependencies(IBM_DB_HOME);
+        }
+
         if (platform == 'win32' && process.allowedNodeEnvironmentFlags &&
             process.allowedNodeEnvironmentFlags.has('--use-system-ca')) {
             var nodeOptions = process.env.NODE_OPTIONS || '';
@@ -992,6 +997,37 @@ var install_node_ibm_db = function(file_url) {
 }; //install_node_ibm_db
 
 install_node_ibm_db();
+
+function checkLibxml2Dependencies(driverHome) {
+    var driver = path.join(driverHome, 'lib64', 'libdb2.so.1');
+    if (!fs.existsSync(driver)) {
+        driver = path.join(driverHome, 'lib', 'libdb2.so.1');
+    }
+    if (!fs.existsSync(driver)) return;
+    var installGuide = 'https://github.com/ibmdb/node-ibm_db/blob/master/INSTALL.md#221-direct-installation';
+    var dependencies;
+    try {
+        dependencies = execFileSync('ldd', [driver], { encoding: 'utf8' });
+    } catch (err) {
+        installationFailed('Could not check Db2 CLI driver dependencies with ldd: ' +
+            err.message + (err.code == 'ENOENT' ? '\nInstall ldd and retry.' :
+            '\nCheck the driver and its libraries, including libxml2.so.2.') +
+            '\nSee ' + installGuide + ' for details.');
+        return;
+    }
+
+    var missingXml = /(?:^|\n)\s*libxml2\.so\.2\s+=>\s+not found(?:\s|$)/.test(dependencies);
+    var missingDependencies = dependencies.split('\n').filter(function (line) {
+        return /=>\s+not found(?:\s|$)/.test(line);
+    });
+    if (missingXml || (/libxml2\.so\.2\s+=>/.test(dependencies) && missingDependencies.length)) {
+        installationFailed('The Db2 CLI driver has unresolved dependencies:\n' +
+            missingDependencies.join('\n') +
+            '\nProvide a compatible libxml2.so.2 and any missing dependencies. ' +
+            'Set LD_LIBRARY_PATH before running ' +
+            'npm and before starting Node.js. See ' + installGuide + ' for details.');
+    }
+}
 
 function printMakeVersion() {
   if (platform != 'win32') {
