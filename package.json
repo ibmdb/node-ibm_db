@@ -43,14 +43,16 @@
     "prepare": "npm run build:types"
   },
   "dependencies": {
-    "adm-zip": "^0.6.0",
     "axios": "^1.16.1",
     "big-integer": "^1.6.51",
     "bindings": "^1.5.0",
+    "buffer-crc32": "^0.2.13",
     "fs-extra": "^11.1.1",
     "lodash": "^4.18.1",
     "node-addon-api": "^7.1.1",
-    "targz": "^1.0.1"
+    "pump": "^3.0.4",
+    "tar-fs": "^2.1.6",
+    "yauzl": "^2.10.0"
   },
   "keywords": [
     "node",
@@ -61,7 +63,7 @@
   "author": "IBM",
   "license": "MIT",
   "devDependencies": {
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.5",
     "async": "^3.2.4",
     "bluebird": "^3.7.2",
     "moment": "^2.29.4",

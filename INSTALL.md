@@ -142,7 +142,7 @@ export IBM_DB_HOME=/home/mysystem/clidriver
 
 npm install -g node-gyp
 npm install moment async bluebird
-npm install nan bindings adm-zip request targz
+npm install nan bindings request buffer-crc32 pump tar-fs@^2.1.6 yauzl@^2.10.0
 etc...
 ```
 

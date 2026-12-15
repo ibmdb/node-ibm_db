@@ -121,7 +121,7 @@ var install_node_ibm_db = function(file_url) {
     var odbc_driver;
     var gitDownload = false;
 
-    var AdmZip = require('adm-zip');
+    var extract = require('./extract');
 
     var IBM_DB_HOME, IBM_DB_INCLUDE, IBM_DB_LIB, IBM_DB_DIR;
 
@@ -379,28 +379,8 @@ var install_node_ibm_db = function(file_url) {
         // Delete existing clidriver before unzip/untar
         deleteFolderRecursive(IBM_DB_HOME);
 
-        if(platform == 'win32') {
-            var zip = new AdmZip(INSTALLER_FILE);
-
-            // Using the "adm-zip" module to extract the zipped "clidriver".
-            zip.extractAllToAsync(DOWNLOAD_DIR, false, function(err) {
-                if (err) {
-                    console.log(err);
-                } else {
-                    printMsg('\n\nDownloading and extraction of DB2 ODBC ' +
-                             'CLI Driver completed successfully. \n');
-
-                    process.env.IBM_DB_HOME = IBM_DB_HOME.replace(/\s/g,'\\ ');
-                    buildBinary(true);
-                    if(deleteInstallerFile) removeInstallerFile();
-                }
-            });
-        }
-        else
-        {
-            var targz = require('targz');
-            var compress = targz.decompress({src: INSTALLER_FILE, dest: DOWNLOAD_DIR}, function(err){
-              if(err) {
+        function extracted(err) {
+              if (err) {
                 console.log(err);
                 process.exit(1);
               }
@@ -412,7 +392,13 @@ var install_node_ibm_db = function(file_url) {
                 buildBinary(true);
                 if(deleteInstallerFile) removeInstallerFile();
               }
-            });
+        }
+
+        if(platform == 'win32') {
+            extract.zip(INSTALLER_FILE, DOWNLOAD_DIR, null, null, extracted);
+        }
+        else {
+            extract.tarGz(INSTALLER_FILE, DOWNLOAD_DIR, extracted);
         }
     }
 
@@ -720,55 +706,30 @@ var install_node_ibm_db = function(file_url) {
             }
 
             // Removing the "build" directory created by Auto Installation Process.
-            // "adm-zip" will create a fresh "build" directory for extraction of "build.zip".
             removeDir('build');
-            var zip = new AdmZip(BUILD_FILE);
-            var binaryFound = false;
-
-            /*
-             * adm-zip will parse the build.zip file content and
-             * then it will check for the odbcBindingsNode
-             * (node Binary), when it gets that binary file,
-             * zip.extractEntryTo will write the same node binary
-             * but the name will be odbc_bindings.node, and the other
-             * binary files and build.zip will be discarded.
-             */
-            zip.forEach(function(entry) {
-                if (entry.entryName === odbcBindingsNode) {
-                    binaryFound = true;
-                    try {
-                        zip.extractEntryTo(entry, CURRENT_DIR, true, false, false, ODBC_BINDINGS);
-                    } catch (e) {
-                        printMsg('\nExtraction of ' + odbcBindingsNode +
-                            ' from build.zip failed! ' +
-                            'Attempting to download precompiled binary from GitHub...\n');
-                        return downloadBinaryFromGitHub();
-                    }
-
-                    if (platform == 'darwin') {
-                        // Repoint the binary's libdb2.dylib reference at the clidriver in use.
-                        try {
-                            setLibdb2Path(path.resolve(CURRENT_DIR, ODBC_BINDINGS));
-                        } catch (e) {
-                            printMsg('\nWarning: Failed to set the libdb2.dylib path on ' +
-                                'the precompiled binary. Error trace:\n' + e + '\n');
-                        }
-                    }
-
-                    printMsg("\n" +
-                    "===================================\n"+
-                    "ibm_db installed successfully.\n"+
-                    "===================================\n");
+            extract.zip(BUILD_FILE, CURRENT_DIR, odbcBindingsNode, ODBC_BINDINGS, function(err) {
+                if (err) {
+                    printMsg('\nExtraction of ' + odbcBindingsNode +
+                        ' from build.zip failed: ' + err.message + '. ' +
+                        'Attempting to download precompiled binary from GitHub...\n');
+                    return downloadBinaryFromGitHub();
                 }
+
+                if (platform == 'darwin') {
+                    // Repoint the binary's libdb2.dylib reference at the clidriver in use.
+                    try {
+                        setLibdb2Path(path.resolve(CURRENT_DIR, ODBC_BINDINGS));
+                    } catch (e) {
+                        printMsg('\nWarning: Failed to set the libdb2.dylib path on ' +
+                            'the precompiled binary. Error trace:\n' + e + '\n');
+                    }
+                }
+
+                printMsg("\n" +
+                "===================================\n"+
+                "ibm_db installed successfully.\n"+
+                "===================================\n");
             });
-
-            if (!binaryFound) {
-                printMsg('\n' + odbcBindingsNode + ' not found in build.zip. ' +
-                    'Attempting to download precompiled binary from GitHub...\n');
-                return downloadBinaryFromGitHub();
-            }
-
-            return 1;
         } else {
             console.log('There is no precompiled binary for platform = ' +
                 platform + ', architecture = ' + arch + '\n');
