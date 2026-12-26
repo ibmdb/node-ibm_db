@@ -1,4 +1,12 @@
-2026-11-13, Version 4.1.1
+2026-12-26, Version 4.1.2
+=========================
+
+ * fix: replace vulnerable archive dependencies (#1084, #1085) (Bimal Jha)
+
+ * fix: detect missing libxml2 dependencies on Linux x64 (#1083) (Bimal Jha)
+
+
+2026-11-17, Version 4.1.1
 =========================
 
  * update: precompiled binaries in build.zip file (Bimal Jha)
